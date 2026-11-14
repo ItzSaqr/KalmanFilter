@@ -1,9 +1,6 @@
 using System;
 using System.CodeDom;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace KalmanFilter.Core
 {
@@ -180,7 +177,7 @@ namespace KalmanFilter.Core
             return new Matrix(inv);
         }
 
-        public static Matrix BuildIdentity(int size)
+        public static Matrix BuildI(int size)
         {
             var result = new List<List<double>>(size);
             for (int i = 0; i < size; i++)
@@ -281,6 +278,193 @@ namespace KalmanFilter.Core
                 result.Add(row);
             }
             return new Matrix(result);
+        }
+
+        // Алгоритм Хаусхолдера, после выполнения вернет R
+        public Matrix QrDecomposition() 
+        {
+            var copy = new List<List<double>>(rows);
+            for (int i = 0; i < rows; i++)
+                copy.Add(new List<double>(elem[i]));
+
+            Matrix A = new Matrix(copy);
+
+            int m = rows, n = cols;
+
+            for (int j = 0; j < Math.Min(n,m); j++)
+            {
+                double norm = 0;
+                for (int i = j; i < m; i++) norm += A.elem[i][j] * A.elem[i][j];
+                norm = Math.Sqrt(norm);
+
+                if (A.elem[j][j] < 0) norm = -norm; // в формуле sign
+                
+                List<double> u = new List<double>(new double[m]);
+                List<double> v = new List<double>(new double[m]);
+
+                for (int i = 0; i < m; i++) // формируем вектор u
+                {
+                    if (i < j)
+                        u[i] = 0;
+                    else if (i == j)
+                        u[i] = A.elem[i][j] + norm;
+                    else
+                        u[i] = A.elem[i][j];
+                }
+
+                double u_norm = 0;
+                for (int i = j; i < m; i++) u_norm += u[i] * u[i];
+                u_norm = Math.Sqrt(u_norm);
+                
+                if (u_norm < 1e-13) continue; // если норма вектора u слишком мала, пропускаем итерацию
+
+                for (int i = 0; i < m; i++) // формируем вектор v
+                {
+                    v[i] = u[i] / u_norm;
+                }
+
+                for (int k = j; k < n; k++)
+                {
+                    double dot = 0;
+                    for (int i = 0; i < rows; i++) dot += v[i] * A.elem[i][k];
+                    for (int i = 0; i < rows; i++) A.elem[i][k] -= 2 * v[i] * dot;
+                }
+            }
+
+            return A;
+        }
+
+        // Разложение Холецкого (LLt), возвращает нижнюю треугольную матрицу L, такую что A = LLt
+        public Matrix LLtDecomposition()
+        {
+            if (rows != cols) throw new ArgumentException("Матрица должна быть квадратной.");
+
+            var copy = new List<List<double>>(rows);
+            for (int i = 0; i < rows; i++)
+                copy.Add(new List<double>(elem[i]));
+
+            Matrix A = new Matrix(copy);
+            int n = A.rows;
+
+            for (int i = 0; i < n; i++)
+            {
+                double sum = 0;
+                for (int k = 0; k < i; k++)
+                    sum += A.elem[i][k] * A.elem[i][k];
+
+                double d = A.elem[i][i] - sum;
+                if (d <= 0) throw new InvalidOperationException("Матрица не положительно определена.");
+                A.elem[i][i] = Math.Sqrt(d);
+
+                for (int j = i + 1; j < n; j++)
+                {
+                    sum = 0;
+                    for (int k = 0; k < i; k++)
+                        sum += A.elem[j][k] * A.elem[i][k];
+                    A.elem[j][i] = (A.elem[j][i] - sum) / A.elem[i][i];
+                }
+            }
+
+            for (int i = 0; i < n; i++)
+                for (int j = i + 1; j < n; j++)
+                    A.elem[i][j] = 0;
+
+            return A;
+        }
+
+        // Решение L·x = b для нижней треугольной матрицы L
+        public List<double> SolveLowerTriangular(List<double> b)
+        {
+            if (rows != cols) throw new ArgumentException("Матрица должна быть квадратной.");
+            if (b.Count != rows) throw new ArgumentException("Размер вектора не совпадает с матрицей.");
+
+            var x = new List<double>(new double[rows]);
+            for (int i = 0; i < rows; i++)
+            {
+                double sum = b[i];
+                for (int k = 0; k < i; k++)
+                    sum -= elem[i][k] * x[k];
+                if (Math.Abs(elem[i][i]) < 1e-13)
+                    throw new InvalidOperationException("Нулевой диагональный элемент.");
+                x[i] = sum / elem[i][i];
+            }
+            return x;
+        }
+
+        // Решение U·x = b для верхней треугольной матрицы U
+        public List<double> SolveUpperTriangular(List<double> b)
+        {
+            if (rows != cols) throw new ArgumentException("Матрица должна быть квадратной.");
+            if (b.Count != rows) throw new ArgumentException("Размер вектора не совпадает с матрицей.");
+
+            var x = new List<double>(new double[rows]);
+            for (int i = rows - 1; i >= 0; i--)
+            {
+                double sum = b[i];
+                for (int k = i + 1; k < cols; k++)
+                    sum -= elem[i][k] * x[k];
+                if (Math.Abs(elem[i][i]) < 1e-13)
+                    throw new InvalidOperationException("Нулевой диагональный элемент.");
+                x[i] = sum / elem[i][i];
+            }
+            return x;
+        }
+
+        // Горизонтальная склейка матриц [A | B]; Число строк должно совпадать
+        public static Matrix HorizontalConcatenation(Matrix A, Matrix B)
+        {
+            if (A.rows != B.rows)
+                throw new ArgumentException("Matrices must have the same number of rows for horizontal concatenation.");
+            var result = new List<List<double>>(A.rows);
+            for (int i = 0; i < A.rows; i++)
+            {
+                var row = new List<double>(A.cols + B.cols);
+                row.AddRange(A.elem[i]);
+                row.AddRange(B.elem[i]);
+                result.Add(row);
+            }
+            return new Matrix(result);
+        }
+
+        // Вертикальная склейка матриц [A ; B]; Число столбцов должно совпадать
+        public static Matrix VerticalConcatenation(Matrix A, Matrix B)
+        {
+            if (A.cols != B.cols)
+                throw new ArgumentException("Matrices must have the same number of columns for vertical concatenation.");
+            var result = new List<List<double>>(A.rows + B.rows);
+            result.AddRange(A.elem);
+            result.AddRange(B.elem);
+            return new Matrix(result);
+        }
+
+
+        public static Matrix GetSubMatrix(Matrix A, int rowStart, int rowEnd, int colStart, int colEnd)
+        {
+            if (rowStart < 0 || rowEnd > A.rows || colStart < 0 || colEnd > A.cols || rowStart >= rowEnd || colStart >= colEnd)
+                throw new ArgumentException("Invalid submatrix indices.");
+            var result = new List<List<double>>(rowEnd - rowStart);
+            for (int i = rowStart; i < rowEnd; i++)
+            {
+                var row = new List<double>(colEnd - colStart);
+                for (int j = colStart; j < colEnd; j++)
+                {
+                    row.Add(A.elem[i][j]);
+                }
+                result.Add(row);
+            }
+            return new Matrix(result);
+        }
+
+        public void Print()
+        {
+            for (int i = 0; i < rows; i++)
+            {
+                for (int j = 0; j < cols; j++)
+                {
+                    Console.Write($"{elem[i][j]:F4}\t");
+                }
+                Console.WriteLine();
+            }
         }
     }
 }
