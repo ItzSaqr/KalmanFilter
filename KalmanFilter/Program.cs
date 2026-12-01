@@ -12,7 +12,24 @@ namespace KalmanFilter
     {
         static void Main(string[] args)
         {
-            Test2();
+            // проверка диагноза: при уменьшении разброса масштабов (меньше n)
+            // eSRCF должен сойтись с KF
+            //for (int n = 3; n <= 8; n += 2)
+            //{
+            //    Console.WriteLine($"--- IllConditioned, n = {n} (разброс 1e{n - 1}) ---");
+            //    FilterTests.IllConditioned(n, 200, 3);
+            //}
+            //Console.WriteLine("--- PreciseMeasurement ---");
+            //FilterTests.PreciseMeasurement();
+            //Console.WriteLine("--- CorrelatedPrior ---");
+            //FilterTests.CorrelatedPrior();
+            //Console.WriteLine("--- TwoSensors ---");
+            //FilterTests.TwoSensors();
+
+            //Console.WriteLine("--- ARMSE ---");
+            //FilterTests.Armse(200, 400);
+
+            FilterTests.StringTest();
         }
 
         static void Test1()
@@ -183,6 +200,7 @@ namespace KalmanFilter
 
         private Matrix z; // начальная оценка состояния -> текущее состояние
         public List<double> StateEstimate => SP.Multiply(z.elem.Select(r => r[0]).ToList());
+        public Matrix CovarianceFactor => SP;
 
         public eSRCF(Matrix F, Matrix B, Matrix G, Matrix H, Matrix Q, Matrix R, Matrix P, List<double> x)
         {

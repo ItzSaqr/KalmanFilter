@@ -316,7 +316,7 @@ namespace KalmanFilter.Core
                 for (int i = j; i < m; i++) u_norm += u[i] * u[i];
                 u_norm = Math.Sqrt(u_norm);
                 
-                if (u_norm < 1e-13) continue; // если норма вектора u слишком мала, пропускаем итерацию
+                if (u_norm == 0.0 || u_norm < 1e-15 * Math.Abs(norm)) continue; // столбец уже обращён в ноль
 
                 for (int i = 0; i < m; i++) // формируем вектор v
                 {
@@ -384,7 +384,7 @@ namespace KalmanFilter.Core
                 double sum = b[i];
                 for (int k = 0; k < i; k++)
                     sum -= elem[i][k] * x[k];
-                if (Math.Abs(elem[i][i]) < 1e-13)
+                if (elem[i][i] == 0.0)
                     throw new InvalidOperationException("Нулевой диагональный элемент.");
                 x[i] = sum / elem[i][i];
             }
@@ -403,7 +403,7 @@ namespace KalmanFilter.Core
                 double sum = b[i];
                 for (int k = i + 1; k < cols; k++)
                     sum -= elem[i][k] * x[k];
-                if (Math.Abs(elem[i][i]) < 1e-13)
+                if (elem[i][i] == 0.0)
                     throw new InvalidOperationException("Нулевой диагональный элемент.");
                 x[i] = sum / elem[i][i];
             }
