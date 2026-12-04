@@ -26,8 +26,8 @@ namespace KalmanFilter
             //Console.WriteLine("--- TwoSensors ---");
             //FilterTests.TwoSensors();
 
-            //Console.WriteLine("--- ARMSE ---");
-            //FilterTests.Armse(200, 400);
+            Console.WriteLine("--- ARMSE ---");
+            FilterTests.Armse(100, 200);
 
             FilterTests.StringTest();
         }

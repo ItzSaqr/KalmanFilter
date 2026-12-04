@@ -7,8 +7,7 @@ namespace KalmanFilter.Core
 {
     public class FilterTests
     {
-        // ARMSE-тест: модель точно соответствует фильтру (постоянная скорость),
-        // одинаковые зашумлённые измерения подаются в KF и eSRCF.
+        // ARMSE-тест
         public static void Armse(int realizations = 50, int steps = 100)
         {
             double dt = 1.0;
@@ -53,7 +52,7 @@ namespace KalmanFilter.Core
                     var meas = new List<double> { z[t] };
 
                     // eSRCF.Update делает коррекцию и предсказание за один вызов,
-                    // поэтому KF повторяет тот же порядок (как в Test2)
+                    // поэтому KF повторяет
                     kf.Correction(meas);
                     kf.Predict();
                     esrcf.Update(meas);
@@ -83,16 +82,13 @@ namespace KalmanFilter.Core
             Console.WriteLine($"max |x_kf - x_esrcf| = {maxDiff:E2}");
         }
 
-        // Плохо обусловленная система: цепочка интеграторов размерности n
-        // с масштабами компонент от 10^topExp до 10^(topExp-n+1).
+        // Плохо обусловленная система
         public static void IllConditioned(int n = 8, int steps = 200, int topExp = 3, bool verbose = false)
         {
             var scales = new double[n];
             for (int i = 0; i < n; i++)
                 scales[i] = Math.Pow(10, topExp - i);
 
-            // F[i][j] = 1/(j-i)! для j >= i (интеграторная цепочка, dt = 1),
-            // переведённая в масштабированные координаты: F' = D F D^-1
             var F = new List<List<double>>();
             for (int i = 0; i < n; i++)
             {
@@ -104,7 +100,7 @@ namespace KalmanFilter.Core
             var Fm = new Matrix(F);
 
             var H = new Matrix(new List<List<double>> { Row(0, n) });
-            H.elem[0][0] = 1; // видим только первую компоненту
+            H.elem[0][0] = 1;
             var G = Matrix.BuildI(n);
             var B = new Matrix(n, 1);
 
@@ -121,7 +117,6 @@ namespace KalmanFilter.Core
             var P0m = new Matrix(P0);
             var R = new Matrix(new List<List<double>> { new List<double> { 1.0 } });
 
-            // истина: старт x0 = scales, движение строго по модели (без шума процесса)
             var xTrue = new List<double>(scales);
             var x0 = new List<double>(scales.Select(s => s * 0.9)); // старт фильтров с ошибкой 10%
 
@@ -196,12 +191,8 @@ namespace KalmanFilter.Core
             Console.WriteLine($"P (KF) осталась положительно определённой: {kfPd}");
         }
 
-        // Классический стресс-тест численной устойчивости: очень точное измерение
-        // (R = 1e-12) при огромной априорной неопределённости (P0 = 1e8).
-        // Обновление P = (I - KH)P в обычном KF — вычитание почти равных чисел:
-        // K округляется к 1, и ковариация теряет точность/положительную
-        // определённость. Квадратно-корневой eSRCF работает с фактором S,
-        // поэтому такого сокращения у него нет.
+        // стресс-тест численной устойчивости
+        // R = 1e-12 при огромной априорной неопределённости P0 = 1e8
         public static void PreciseMeasurement(int steps = 2000)
         {
             var F = new Matrix(new List<List<double>>
@@ -244,7 +235,6 @@ namespace KalmanFilter.Core
                 kf.Predict();
                 esrcf.Update(z);
 
-                // после Correction+Predict состояние — прогноз на следующий шаг
                 double truthNext = xTrue[0] + xTrue[1];
                 double errKf = Math.Abs(kf.StateEstimate[0] - truthNext);
                 double errE = Math.Abs(esrcf.StateEstimate[0] - truthNext);
@@ -272,18 +262,11 @@ namespace KalmanFilter.Core
             Console.WriteLine($"P (KF) осталась положительно определённой: {kfPd}");
         }
 
-        // Тест «KF ломается, eSRCF выживает»: состояние хорошо отмасштабировано,
-        // но априорная ковариация вытянута вдоль почти вырожденного направления
-        // (корреляция rho ~ 1). Точное измерение позиции схлопывает эту
-        // неопределённость, и апостериорная P11 в KF получается вычитанием
-        // почти равных чисел ~1e8 — теряется точность и положительная
-        // определённость, портится усиление, оценка расходится.
-        // eSRCF работает с фактором и такого сокращения не имеет.
         public static void CorrelatedPrior(int steps = 50)
         {
             double sigma0 = 1e4;          // априорная неопределённость
             double rho = 1 - 1e-9;        // почти полная корреляция позиция-скорость
-            double jitter = 2.5e-8;       // на грани численной ПО для P0 ~ 1e8
+            double jitter = 2.5e-8;
 
             var F = new Matrix(new List<List<double>>
             {
@@ -343,9 +326,6 @@ namespace KalmanFilter.Core
         }
 
         // Два датчика с почти одинаковыми измерениями: H = [1 0; 1 eps].
-        // Матрица S = HPHᵀ + R почти вырождена (κ ~ 1/eps²), KF явно обращает её
-        // при вычислении усиления. eSRCF S не обращает — QR обрабатывает почти
-        // зависимые столбцы штатно. Sweep по eps показывает, где ломается KF.
         public static void TwoSensors(int steps = 100)
         {
             foreach (double eps in new[] { 1e-2, 1e-4, 1e-6, 1e-8, 1e-10 })
@@ -534,6 +514,9 @@ namespace KalmanFilter.Core
             Console.WriteLine("t\tИстина(центр)\t\tИзмерение\t\tKF(центр)\t\teSRCF(центр)");
 
             int steps = 200;
+            var csv = new System.IO.StreamWriter("string_anim.csv");
+            Func<IEnumerable<double>, string> join = vals =>
+                string.Join(";", vals.Select(v => v.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
             double sqKf = 0, sqE = 0, sqMeas = 0, sqSignal = 0, maxDiff = 0;
             int center = sensorNodes[0];
 
@@ -569,9 +552,13 @@ namespace KalmanFilter.Core
                 for (int i = 0; i < stateSize; i++)
                     maxDiff = Math.Max(maxDiff, Math.Abs(xKf[i] - xE[i]));
 
+                csv.WriteLine(step + ";" + join(xTrue.Take(N)) + ";" + join(z) + ";" + join(xKf.Take(N)));
+
                 if (step % 20 == 0)
                     Console.WriteLine($"{step * dt:F2}\t{truth:F4}\t\t{z[0]:F4}\t\t{xKf[center]:F4}\t\t{xE[center]:F4}");
             }
+
+            csv.Close();
 
             double rmsKf = Math.Sqrt(sqKf / steps);
             double rmsE = Math.Sqrt(sqE / steps);
