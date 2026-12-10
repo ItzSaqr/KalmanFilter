@@ -1,0 +1,47 @@
+<Window x:Class="StringViewerWpf.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gl="clr-namespace:SharpGL.WPF;assembly=SharpGL.WPF"
+        Title="Колебания струны — фильтр Калмана" Width="1150" Height="680"
+        MinWidth="900" MinHeight="560">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="280"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" BorderBrush="LightGray" BorderThickness="0,0,1,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="ParamsPanel" Margin="10">
+                    <TextBlock Text="Параметры струны и модели" FontWeight="Bold" Margin="0,0,0,8"/>
+
+                    <TextBlock Text="Начальная форма"/>
+                    <ComboBox x:Name="ShapeCombo" Margin="0,2,0,8" SelectedIndex="0">
+                        <ComboBoxItem Content="Первая мода, sin(πx)"/>
+                        <ComboBoxItem Content="Моды 1 + 3"/>
+                        <ComboBoxItem Content="Треугольная (щипок)"/>
+                    </ComboBox>
+
+                    <StackPanel x:Name="FieldsPanel"/>
+                    <Separator Margin="0,10"/>
+
+                    <Button x:Name="RunButton" Content="▶  Запустить" Click="RunButton_Click" Margin="0,4"/>
+                    <Button x:Name="PauseButton" Content="⏸  Пауза / продолжить" Click="PauseButton_Click" Margin="0,4" IsEnabled="False"/>
+                    <Button x:Name="ResetButton" Content="⟲  Сброс" Click="ResetButton_Click" Margin="0,4" IsEnabled="False"/>
+
+                    <Separator Margin="0,10"/>
+                    <TextBlock x:Name="StatusText" Text="Задайте параметры и нажмите «Запустить»."
+                               TextWrapping="Wrap" FontFamily="Consolas"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <Grid Grid.Column="1">
+            <gl:OpenGLControl x:Name="GlControl" OpenGLDraw="GlControl_OpenGLDraw"
+                              RenderTrigger="Manual" DrawFPS="False"/>
+            <TextBlock Text="Синяя — истина, красная — оценка KF, зелёная — eSRCF, точки — измерения"
+                       HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10"
+                       Foreground="Gray" IsHitTestVisible="False"/>
+        </Grid>
+    </Grid>
+</Window>
